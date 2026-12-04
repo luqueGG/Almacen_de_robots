@@ -13,3 +13,14 @@ add_test(NAME cli_tests COMMAND ${CMAKE_COMMAND}
   -DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/tmp/cli
   -P ${CMAKE_CURRENT_SOURCE_DIR}/cli_tests.cmake)
 set_tests_properties(cli_tests PROPERTIES TIMEOUT 15 LABELS integration)
+
+
+if(WAREHOUSE_GUI AND WAREHOUSE_GUI_TESTS)
+  set(gui_output "${CMAKE_CURRENT_BINARY_DIR}/tmp/gui")
+  add_test(NAME gui_smoke COMMAND ${CMAKE_COMMAND}
+    -DGUI=$<TARGET_FILE:warehouse_gui>
+    -DOUTPUT_DIR=${gui_output}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/gui_tests.cmake
+    WORKING_DIRECTORY $<TARGET_FILE_DIR:warehouse_gui>)
+  set_tests_properties(gui_smoke PROPERTIES TIMEOUT 40 LABELS "gui;integration")
+endif()
