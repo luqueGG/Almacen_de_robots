@@ -1,0 +1,22 @@
+file(REMOVE_RECURSE "${OUTPUT_DIR}")
+execute_process(COMMAND "${GUI}" --frames 216 --require-sprites
+  --script "start@1,pause@45,resume@65,stop@120,save@125,reset@135,spinlock@140,start@145,stop@205,save@210"
+  --out "${OUTPUT_DIR}" --screenshot "${OUTPUT_DIR}/warehouse.png"
+  RESULT_VARIABLE status)
+if(NOT status EQUAL 0)
+  message(FATAL_ERROR "La GUI fallo: ${status}")
+endif()
+foreach(file warehouse.png inventory.json snapshot.json metrics.csv events.csv)
+  file(SIZE "${OUTPUT_DIR}/${file}" size)
+  if(size EQUAL 0)
+    message(FATAL_ERROR "${file} vacio")
+  endif()
+endforeach()
+file(READ "${OUTPUT_DIR}/snapshot.json" snapshot)
+file(READ "${OUTPUT_DIR}/events.csv" events)
+string(JSON mode GET "${snapshot}" mode)
+string(JSON running GET "${snapshot}" running)
+string(JSON moves GET "${snapshot}" metrics moves)
+if(NOT mode STREQUAL "spinlock" OR running OR moves LESS 1 OR NOT events MATCHES ",assigned,")
+  message(FATAL_ERROR "La GUI no guardo una ejecucion real tras reiniciar en modo spinlock")
+endif()

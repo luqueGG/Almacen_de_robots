@@ -1,11 +1,5 @@
-// warehouse_preview: GUI de fase 1 sobre la fuente de DEMOSTRACION.
-// No enlaza Engine ni crea hilos. Fase 2 crea warehouse_gui reutilizando
-// runApp() con un EngineSource en lugar de PreviewSource.
-//
-// Uso:
-//   warehouse_preview [--config data/warehouse.json] [--assets DIR]
-//                     [--out results/preview] [--frames N] [--screenshot F.png]
-//                     [--script start@1,pause@60,...] [--require-sprites]
+// Entrada de warehouse_gui. runApp comparte el renderer y los controles.
+#include <charconv>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -16,8 +10,7 @@
 
 #include "app.hpp"
 #include "asset_paths.hpp"
-#include "preview_source.hpp"
-#include "warehouse/config_io.hpp"
+#include "engine_source.hpp"
 
 namespace fs = std::filesystem;
 using namespace warehouse;
@@ -62,17 +55,18 @@ bool parseScript(const std::string& text, std::vector<ScriptedAction>& out) {
         if (at == std::string::npos) return false;
         const auto c = controlFromName(item.substr(0, at));
         if (!c) return false;
-        try {
-            out.push_back({std::stoi(item.substr(at + 1)), *c});
-        } catch (const std::exception&) {
-            return false;
-        }
+        int frame{};
+        const auto first = item.data() + at + 1;
+        const auto last = item.data() + item.size();
+        const auto [end, error] = std::from_chars(first, last, frame);
+        if (error != std::errc{} || end != last || frame < 0) return false;
+        out.push_back({frame, *c});
     }
-    return true;
+    return !out.empty();
 }
 
 void usage() {
-    std::cerr << "uso: warehouse_preview [--config FILE] [--assets DIR] [--out DIR] [--frames N]\n"
+    std::cerr << "uso: warehouse_gui [--config FILE] [--assets DIR] [--out DIR] [--frames N]\n"
                  "                         [--screenshot FILE.png] [--script ctrl@frame,...] [--require-sprites]\n"
                  "  ctrl: start pause resume stop reset save quit mutex spinlock\n";
 }
@@ -84,7 +78,7 @@ int main(int argc, char** argv) {
     std::optional<fs::path> config;
     std::optional<fs::path> assets;
     AppOptions opt;
-    opt.windowTitle = "Almacen de robots - PREVIEW";
+    opt.resultsDir = "results/gui";
 
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -95,7 +89,15 @@ int main(int argc, char** argv) {
         if (a == "--config") config = next();
         else if (a == "--assets") assets = next();
         else if (a == "--out") opt.resultsDir = next();
-        else if (a == "--frames") opt.maxFrames = std::atoi(next().c_str());
+        else if (a == "--frames") {
+            const auto value = next();
+            const auto last = value.data() + value.size();
+            const auto [end, error] = std::from_chars(value.data(), last, opt.maxFrames);
+            if (error != std::errc{} || end != last || opt.maxFrames <= 0) {
+                std::cerr << "--frames debe ser un entero positivo\n";
+                return 2;
+            }
+        }
         else if (a == "--screenshot") opt.screenshot = next();
         else if (a == "--require-sprites") opt.requireAllSprites = true;
         else if (a == "--script") {
@@ -120,15 +122,11 @@ int main(int argc, char** argv) {
     }
     opt.assetsRoot = *assets;
 
-    Config cfg;
     try {
-        cfg = readConfigFile(*config);
-    } catch (const ConfigError& e) {
-        std::cerr << "Error de configuracion: " << e.what() << '\n';
+        EngineSource source(loadConfig(*config));
+        return runApp(source, opt);
+    } catch (const std::exception& error) {
+        std::cerr << "warehouse_gui: " << error.what() << '\n';
         return 2;
     }
-    std::cout << "PREVIEW: config " << config->string() << ", assets " << opt.assetsRoot.string() << '\n';
-
-    PreviewSource source(std::move(cfg));
-    return runApp(source, opt);
 }

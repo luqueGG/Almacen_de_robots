@@ -1,6 +1,3 @@
-// Declaracion del motor concurrente. FASE 1 SOLO DECLARA: la implementacion
-// (src/concurrency/) y loadConfig pertenecen a la fase 2. Ningun target de la
-// fase 1 enlaza simbolos de Engine.
 #pragma once
 
 #include <filesystem>
