@@ -43,6 +43,16 @@ target_include_directories(warehouse_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/in
 target_link_libraries(warehouse_logic PRIVATE warehouse_options)
 
 # ---------------------------------------------------------------------------
+# warehouse_config: cargador/validador reutilizable de data/warehouse.json.
+# Sin Raylib ni hilos. Fase 2 puede implementar loadConfig sobre el.
+# ---------------------------------------------------------------------------
+warehouse_require_json()
+add_library(warehouse_config src/simulation/config_io.cpp)
+target_link_libraries(warehouse_config
+  PUBLIC warehouse_logic
+  PRIVATE nlohmann_json::nlohmann_json warehouse_options)
+
+# ---------------------------------------------------------------------------
 # Pruebas (fase 1: tests/simulation). Fase 2 agrega tests/concurrency e
 # tests/integration.
 # ---------------------------------------------------------------------------
