@@ -99,6 +99,10 @@ public:
         closed_ = true;
         cv_.notify_all();
     }
+    std::size_t size() const {
+        std::lock_guard lock(mutex_);
+        return queue_.size();
+    }
     std::vector<Order> copy() const {
         std::lock_guard lock(mutex_);
         return {queue_.begin(), queue_.end()};

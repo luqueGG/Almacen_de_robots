@@ -166,6 +166,7 @@ bool Engine::Impl::claim(int id) {
     if (!running || paused || robot.relocate.load()) return false;
     robot.order = orders.pop();
     if (!robot.order) return false;
+    robot.assignedAt = elapsed();
     robot.view.orderId = robot.order->id;
     robot.view.state = RobotState::ToPickup;
     event(id, "assigned", robot.order->sku);
@@ -179,7 +180,7 @@ void Engine::Impl::runRobot(int id) {
             continue;
         }
         if (yieldingToAnother(id)) {
-            delay(id, std::chrono::milliseconds(config.stepMs));
+            waitForResource(id, std::chrono::milliseconds(config.stepMs));
             continue;
         }
         if (claim(id)) {
@@ -240,7 +241,7 @@ Snapshot Engine::Impl::copySnapshot() const {
     result.running = running;
     result.paused = paused;
     auto& metrics = result.metrics;
-    metrics.pending = orders.copy().size();
+    metrics.pending = orders.size();
     for (const auto& robot : robots) {
         result.robots.push_back(robot.view);
         if (robot.order) ++metrics.inFlight;
