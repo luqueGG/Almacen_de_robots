@@ -93,6 +93,18 @@ TEST_CASE("el mapa ofrece pasillos alternativos (sin callejones obligatorios)") 
     }
 }
 
+TEST_CASE("cada pickup del inventario esta junto a un estante") {
+    const Config c = readConfigFile(kConfig);
+    for (const Product& p : c.inventory) {
+        bool adjacent = false;
+        for (const Cell d : {Cell{0, -1}, Cell{-1, 0}, Cell{1, 0}, Cell{0, 1}}) {
+            const Cell n{p.pickup.x + d.x, p.pickup.y + d.y};
+            if (inBounds(c.grid, n) && c.grid.cells[cellIndex(n.x, n.y)] == Tile::Shelf) adjacent = true;
+        }
+        CHECK(adjacent);
+    }
+}
+
 TEST_CASE("JSON mal formado o tipos incorrectos") {
     bool thrown = false;
     try { (void)parseConfigJson("{ no es json"); } catch (const ConfigError&) { thrown = true; }

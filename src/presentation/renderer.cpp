@@ -151,7 +151,9 @@ void drawGoods(const Snapshot& s) {
             DrawRectangle(r.x + 16 - tw / 2 - 2, r.y + 19, tw + 4, 11, Color{255, 255, 255, 230});
             text(qty, r.x + 16 - tw / 2, r.y + 20, 10, empty ? Color{200, 30, 30, 255} : kInk);
         } else {
-            drawBox(r.x + 18, r.y + 18, 12, 10, empty);
+            // Pickup sin estante adyacente: caja y cantidad en la propia celda.
+            drawBox(r.x + 20, r.y + 3, 10, 8, empty);
+            text("x" + std::to_string(p.stock), r.x + 20, r.y + 12, 10, empty ? Color{200, 30, 30, 255} : kInk);
         }
         // SKU abreviado en el pickup.
         const std::string abbr = p.sku.substr(0, 3);
