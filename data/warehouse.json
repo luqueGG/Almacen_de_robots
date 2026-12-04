@@ -1,0 +1,57 @@
+{
+  "width": 20,
+  "height": 16,
+  "cells": [
+    "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall",
+    "Wall", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Charge", "Floor", "Shelf", "Shelf", "Shelf", "Shelf", "Floor", "Floor", "Shelf", "Shelf", "Shelf", "Shelf", "Floor", "Floor", "Shelf", "Shelf", "Floor", "Delivery", "Wall",
+    "Wall", "Floor", "Floor", "Pickup", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Pickup", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Shelf", "Shelf", "Shelf", "Shelf", "Floor", "Floor", "Shelf", "Shelf", "Shelf", "Shelf", "Floor", "Floor", "Shelf", "Shelf", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Floor", "Floor", "Floor", "Pickup", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Pickup", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Shelf", "Shelf", "Shelf", "Shelf", "Floor", "Floor", "Shelf", "Shelf", "Shelf", "Shelf", "Floor", "Floor", "Shelf", "Shelf", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Pickup", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Pickup", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Charge", "Floor", "Shelf", "Shelf", "Shelf", "Shelf", "Floor", "Floor", "Shelf", "Shelf", "Shelf", "Shelf", "Floor", "Floor", "Shelf", "Shelf", "Floor", "Delivery", "Wall",
+    "Wall", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Floor", "Wall",
+    "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall", "Wall"
+  ],
+  "starts": [
+    {"x": 3, "y": 14},
+    {"x": 7, "y": 14},
+    {"x": 12, "y": 14},
+    {"x": 16, "y": 14}
+  ],
+  "inventory": [
+    {"sku": "TORNILLO", "pickup": {"x": 3, "y": 3}, "stock": 6},
+    {"sku": "TUERCA", "pickup": {"x": 12, "y": 3}, "stock": 5},
+    {"sku": "CABLE", "pickup": {"x": 6, "y": 6}, "stock": 4},
+    {"sku": "SENSOR", "pickup": {"x": 14, "y": 6}, "stock": 3},
+    {"sku": "MOTOR", "pickup": {"x": 3, "y": 10}, "stock": 2},
+    {"sku": "BATERIA", "pickup": {"x": 13, "y": 10}, "stock": 1}
+  ],
+  "orders": [
+    {"id": 1, "sku": "TORNILLO"},
+    {"id": 2, "sku": "CABLE"},
+    {"id": 3, "sku": "SENSOR"},
+    {"id": 4, "sku": "TUERCA"},
+    {"id": 5, "sku": "MOTOR"},
+    {"id": 6, "sku": "BATERIA"},
+    {"id": 7, "sku": "TORNILLO"},
+    {"id": 8, "sku": "SENSOR"},
+    {"id": 9, "sku": "CABLE"},
+    {"id": 10, "sku": "TUERCA"},
+    {"id": 11, "sku": "BATERIA"},
+    {"id": 12, "sku": "MOTOR"},
+    {"id": 13, "sku": "TORNILLO"},
+    {"id": 14, "sku": "SENSOR"},
+    {"id": 15, "sku": "CABLE"},
+    {"id": 16, "sku": "MOTOR"}
+  ],
+  "stepMs": 150,
+  "chargeMs": 1000,
+  "mode": "mutex"
+}

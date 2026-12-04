@@ -1,0 +1,18 @@
+# Builds
+build/
+build-*/
+cmake-build-*/
+out/
+CMakeUserPresets.json
+compile_commands.json
+
+# Resultados temporales de ejecuciones/experimentos
+results/
+*.log
+
+# Editores / SO
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
