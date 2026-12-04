@@ -49,10 +49,11 @@ int runApp(SimulationSource& source, const AppOptions& opt) {
         bool showRoutes = true;
         bool quit = false;
         int frame = 0;
+        Snapshot snap = source.snapshot();
 
         while (!quit && !WindowShouldClose()) {
             const Lifecycle lc = source.lifecycle();
-            const auto buttons = ui::layoutControls(lc, source.snapshot().mode);
+            const auto buttons = ui::layoutControls(lc, snap.mode);
             const Vector2 mouse = GetMousePosition();
             const int mx = static_cast<int>(mouse.x), my = static_cast<int>(mouse.y);
 
@@ -63,20 +64,32 @@ int runApp(SimulationSource& source, const AppOptions& opt) {
             }
             if (auto c = keyboardControl(lc)) actions.push_back(*c);
             if (IsKeyPressed(KEY_M) && lc == Lifecycle::Ready) {
-                actions.push_back(source.snapshot().mode == SyncMode::Mutex ? ui::Control::ModeSpinlock : ui::Control::ModeMutex);
+                actions.push_back(snap.mode == SyncMode::Mutex ? ui::Control::ModeSpinlock : ui::Control::ModeMutex);
             }
             if (IsKeyPressed(KEY_V)) showRoutes = !showRoutes;
             for (const auto& a : opt.script) {
                 if (a.frame == frame) actions.push_back(a.control);
             }
             for (const ui::Control c : actions) {
-                const ControlResult r = applyControl(source, c, opt.resultsDir);
-                status = r.status;
-                quit = quit || r.quit;
+                try {
+                    const ControlResult r = applyControl(source, c, opt.resultsDir);
+                    status = r.status;
+                    quit = quit || r.quit;
+                } catch (const std::exception& error) {
+                    status = std::string("Error del motor: ") + error.what();
+                    std::cerr << status << '\n';
+                    exitCode = 6;
+                }
             }
 
-            source.update();
-            const Snapshot snap = source.snapshot();   // una copia por frame
+            try {
+                source.update();
+            } catch (const std::exception& error) {
+                status = std::string("Error del motor: ") + error.what();
+                std::cerr << status << '\n';
+                exitCode = 6;
+            }
+            snap = source.snapshot();
             const auto frameButtons = ui::layoutControls(source.lifecycle(), snap.mode);
 
             BeginDrawing();
@@ -97,7 +110,12 @@ int runApp(SimulationSource& source, const AppOptions& opt) {
             EndDrawing();
             if (last) quit = true;
         }
-        source.stop();   // fase 2: despierta esperas y hace join antes de cerrar
+        try {
+            source.stop();
+        } catch (const std::exception& error) {
+            std::cerr << "Error del motor: " << error.what() << '\n';
+            exitCode = 6;
+        }
     }
     CloseWindow();
     return exitCode;

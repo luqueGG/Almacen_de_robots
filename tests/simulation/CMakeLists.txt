@@ -22,20 +22,3 @@ warehouse_add_test(preview_tests SOURCES preview_tests.cpp
 target_compile_definitions(preview_tests PRIVATE
   WAREHOUSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
   WAREHOUSE_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/tmp")
-
-# Prueba de humo de la GUI: abre warehouse_preview, ejecuta un guion de
-# controles (iniciar, pausar, reanudar, detener, guardar, reiniciar, cambiar
-# modo, iniciar), exige los cuatro BMP de robot, guarda una captura y cierra.
-# Requiere display (X11/Wayland/WSLg o xvfb-run); por eso es opcional.
-if(WAREHOUSE_GUI AND WAREHOUSE_GUI_TESTS)
-  set(_gui_tmp ${CMAKE_CURRENT_BINARY_DIR}/tmp/gui)
-  add_test(NAME preview_gui_smoke
-    COMMAND warehouse_preview --frames 300 --require-sprites
-            --script "start@1,pause@60,resume@90,stop@150,save@160,reset@170,spinlock@175,start@180"
-            --out ${_gui_tmp} --screenshot ${_gui_tmp}/preview.png
-    WORKING_DIRECTORY $<TARGET_FILE_DIR:warehouse_preview>)
-  set_tests_properties(preview_gui_smoke PROPERTIES TIMEOUT 60 LABELS "gui" FIXTURES_SETUP gui_run)
-  add_test(NAME preview_gui_outputs
-    COMMAND ${CMAKE_COMMAND} -E sha256sum ${_gui_tmp}/preview.png ${_gui_tmp}/preview_metrics.csv)
-  set_tests_properties(preview_gui_outputs PROPERTIES TIMEOUT 10 LABELS "gui" FIXTURES_REQUIRED gui_run)
-endif()

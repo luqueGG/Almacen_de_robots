@@ -1,6 +1,5 @@
 // Bucle principal de la GUI (hilo principal): entrada -> source.update() ->
-// un snapshot por frame -> drawFrame. Generico sobre SimulationSource, de modo
-// que warehouse_preview (fase 1) y warehouse_gui (fase 2) comparten este codigo.
+// snapshot -> drawFrame. El bucle consume SimulationSource.
 #pragma once
 
 #include <filesystem>
@@ -19,7 +18,7 @@ struct ScriptedAction {
 
 struct AppOptions {
     std::filesystem::path assetsRoot;            // directorio que contiene bitsnbots/
-    std::filesystem::path resultsDir{"results/preview"};
+    std::filesystem::path resultsDir{"results/gui"};
     std::string windowTitle{"Almacen de robots"};
     int maxFrames{0};                            // 0 = hasta cerrar la ventana
     std::filesystem::path screenshot;            // si no vacio, captura al ultimo frame
