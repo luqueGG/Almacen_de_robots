@@ -1,5 +1,6 @@
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -119,6 +120,18 @@ TEST_CASE("JSON mal formado o tipos incorrectos") {
 TEST_CASE("tamano de cuadricula inconsistente") {
     expectRejected([](json& d) { d["width"] = 21; }, "width*height");
     expectRejected([](json& d) { d["height"] = 0; }, "positivos");
+}
+
+TEST_CASE("rangos de enteros en dimensiones, cantidades e ID") {
+    const auto maxId = std::numeric_limits<std::uint64_t>::max();
+    expectRejected([&](json& d) { d["inventory"][0]["stock"] = maxId; }, "fuera de rango");
+    expectRejected([](json& d) {
+        d["width"] = std::numeric_limits<int>::max();
+        d["height"] = std::numeric_limits<int>::max();
+    }, "width*height");
+    auto doc = baseDoc();
+    doc["orders"][0]["id"] = maxId;
+    CHECK_EQ(parseConfigJson(doc.dump()).orders.front().id, maxId);
 }
 
 TEST_CASE("starts fuera de limites, no transitables o repetidos") {

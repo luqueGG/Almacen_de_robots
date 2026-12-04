@@ -37,6 +37,9 @@ json field(const json& obj, const char* key, const std::string& where) {
 int intField(const json& obj, const char* key, const std::string& where) {
     const json v = field(obj, key, where);
     if (!v.is_number_integer()) throw ConfigError("'" + std::string(key) + "' en " + where + " debe ser entero");
+    if (v.is_number_unsigned() && v.get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+        throw ConfigError("'" + std::string(key) + "' en " + where + " fuera de rango");
+    }
     const auto n = v.get<long long>();
     if (n < std::numeric_limits<int>::min() || n > std::numeric_limits<int>::max()) {
         throw ConfigError("'" + std::string(key) + "' en " + where + " fuera de rango");
@@ -65,7 +68,7 @@ std::vector<std::string> validateConfig(const Config& c) {
         return errors;
     }
     if (!validGrid(g)) {
-        errors.push_back("cells debe tener width*height = " + std::to_string(g.width * g.height) +
+        errors.push_back("cells debe tener width*height = " + std::to_string(static_cast<std::uint64_t>(g.width) * static_cast<std::uint64_t>(g.height)) +
                          " elementos (tiene " + std::to_string(g.cells.size()) + ")");
         return errors;
     }
@@ -87,6 +90,7 @@ std::vector<std::string> validateConfig(const Config& c) {
     for (int y = 0; y < g.height; ++y) {
         for (int x = 0; x < g.width; ++x) {
             const Tile t = tileAt(g, {x, y});
+            if (tileName(t) == "Unknown") errors.push_back("Tile desconocido en " + cellText({x, y}));
             if (t == Tile::Charge) ++charges;
             if (t == Tile::Delivery) ++deliveries;
             if (t == Tile::Pickup) ++pickups;
@@ -119,6 +123,7 @@ std::vector<std::string> validateConfig(const Config& c) {
         if (!skus.count(o.sku)) errors.push_back(who + ": sku '" + o.sku + "' desconocido");
     }
 
+    if (c.mode != SyncMode::Mutex && c.mode != SyncMode::Spinlock) errors.push_back("mode invalido");
     if (c.stepMs <= 0) errors.push_back("stepMs debe ser positivo");
     if (c.chargeMs < 0) errors.push_back("chargeMs no puede ser negativo");
 
@@ -189,7 +194,8 @@ Config parseConfigJson(std::string_view text) {
     for (std::size_t i = 0; i < orders.size(); ++i) {
         const std::string where = "orders[" + std::to_string(i) + "]";
         const json id = field(orders[i], "id", where);
-        if (!id.is_number_integer() || id.get<long long>() <= 0) {
+        if (!id.is_number_integer() ||
+            (id.is_number_unsigned() ? id.get<std::uint64_t>() == 0 : id.get<std::int64_t>() <= 0)) {
             throw ConfigError(where + ": id debe ser un entero positivo");
         }
         c.orders.push_back(Order{id.get<std::uint64_t>(), stringField(orders[i], "sku", where)});
