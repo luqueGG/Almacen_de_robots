@@ -53,6 +53,15 @@ target_link_libraries(warehouse_config
   PUBLIC warehouse_logic
   PRIVATE nlohmann_json::nlohmann_json warehouse_options)
 
+find_package(Threads REQUIRED)
+add_library(warehouse_core
+  src/concurrency/engine.cpp
+  src/concurrency/movement.cpp
+  src/concurrency/fulfillment.cpp)
+target_link_libraries(warehouse_core
+  PUBLIC warehouse_config Threads::Threads
+  PRIVATE nlohmann_json::nlohmann_json warehouse_options)
+
 # ---------------------------------------------------------------------------
 # Presentacion sin Raylib (siempre se compila, tambien con WAREHOUSE_GUI=OFF):
 #   warehouse_ui_model      interfaz SimulationSource, modelo de botones/panel
