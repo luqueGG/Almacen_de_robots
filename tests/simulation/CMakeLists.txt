@@ -14,3 +14,6 @@ warehouse_add_test(geometry_tests SOURCES geometry_tests.cpp LIBS warehouse_logi
 warehouse_add_test(robot_logic_tests SOURCES robot_logic_tests.cpp LIBS warehouse_logic)
 warehouse_add_test(config_tests SOURCES config_tests.cpp LIBS warehouse_config nlohmann_json::nlohmann_json)
 target_compile_definitions(config_tests PRIVATE WAREHOUSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+warehouse_add_test(asset_tests SOURCES asset_tests.cpp LIBS warehouse_logic)
+target_include_directories(asset_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/presentation)
+target_compile_definitions(asset_tests PRIVATE WAREHOUSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

@@ -53,6 +53,19 @@ target_link_libraries(warehouse_config
   PRIVATE nlohmann_json::nlohmann_json warehouse_options)
 
 # ---------------------------------------------------------------------------
+# Presentacion con Raylib (solo WAREHOUSE_GUI=ON).
+# ---------------------------------------------------------------------------
+if(WAREHOUSE_GUI)
+  warehouse_require_raylib()
+  add_library(warehouse_renderer
+    src/presentation/textures.cpp)
+  target_include_directories(warehouse_renderer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/presentation)
+  target_link_libraries(warehouse_renderer
+    PUBLIC warehouse_logic raylib
+    PRIVATE warehouse_options)
+endif()
+
+# ---------------------------------------------------------------------------
 # Pruebas (fase 1: tests/simulation). Fase 2 agrega tests/concurrency e
 # tests/integration.
 # ---------------------------------------------------------------------------

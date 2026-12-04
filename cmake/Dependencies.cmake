@@ -1,8 +1,9 @@
 # Dependencias con version fijada. Se resuelven SOLO en tiempo de configuracion
 # (cmake -S . -B build); los ejecutables nunca descargan nada.
 #
-# Orden de busqueda para cada dependencia:
-#   1. Paquete instalado en el sistema (find_package) con la version exacta.
+# Orden de busqueda:
+#   1. Paquete instalado (find_package) con la version fijada (json siempre;
+#      raylib solo con WAREHOUSE_USE_SYSTEM_RAYLIB=ON, ver abajo).
 #   2. Copia local indicada con -DFETCHCONTENT_SOURCE_DIR_<NOMBRE>=/ruta (sin red).
 #   3. Descarga del tarball fijado con hash SHA-256 (requiere red al configurar).
 include(FetchContent)
@@ -31,16 +32,22 @@ function(warehouse_require_json)
 endfunction()
 
 # Raylib 5.5 (solo si WAREHOUSE_GUI=ON).
+# Por defecto se compila desde el tarball fijado porque la configuracion de
+# fabrica de raylib 5.5 NO habilita la carga de BMP (SUPPORT_FILEFORMAT_BMP esta
+# comentado en src/config.h) y los sprites originales son BMP. Con
+# -DWAREHOUSE_USE_SYSTEM_RAYLIB=ON se usa un raylib 5.5 instalado, que debe
+# haberse compilado con SUPPORT_FILEFORMAT_BMP=1.
+option(WAREHOUSE_USE_SYSTEM_RAYLIB "Usar raylib 5.5 instalado en vez del tarball fijado" OFF)
 function(warehouse_require_raylib)
   if(TARGET raylib)
     return()
   endif()
-  find_package(raylib 5.5 EXACT QUIET)
-  if(raylib_FOUND)
-    message(STATUS "warehouse: raylib ${raylib_VERSION} del sistema")
+  if(WAREHOUSE_USE_SYSTEM_RAYLIB)
+    find_package(raylib 5.5 EXACT REQUIRED)
+    message(STATUS "warehouse: raylib ${raylib_VERSION} del sistema (requiere soporte BMP)")
     return()
   endif()
-  message(STATUS "warehouse: raylib 5.5 via FetchContent")
+  message(STATUS "warehouse: raylib 5.5 via FetchContent (con SUPPORT_FILEFORMAT_BMP)")
   FetchContent_Declare(raylib
     URL https://github.com/raysan5/raylib/archive/refs/tags/5.5.tar.gz
     URL_HASH SHA256=aea98ecf5bc5c5e0b789a76de0083a21a70457050ea4cc2aec7566935f5e258e)
@@ -48,4 +55,5 @@ function(warehouse_require_raylib)
   set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
   set(CUSTOMIZE_BUILD OFF CACHE BOOL "" FORCE)
   FetchContent_MakeAvailable(raylib)
+  target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_BMP=1)
 endfunction()
