@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <utility>
 
 #include "warehouse/geometry.hpp"
@@ -16,6 +17,9 @@ Tile tileAt(const Grid& g, Cell c) {
 
 // Pasos bloqueados antes de recalcular la ruta evitando a los otros robots.
 constexpr int kReplanAfter = 2;
+// Pasos bloqueados por un robot prioritario antes de apartarse aunque no sea
+// un choque frontal.
+constexpr int kSidestepAfter = 6;
 // Sin pedidos pendientes, un robot con menos bateria que esto va a recargar.
 constexpr int kIdleRechargeBelow = 50;
 
@@ -111,23 +115,80 @@ void PreviewScenario::moveOrWait(Robot& r) {
         r.view.state = RobotState::Waiting;   // sin energia: no se mueve
         return;
     }
-    if (occupied(next, r.view.id)) {
+    const int blocker = robotAt(next, r.view.id);
+    if (blocker >= 0) {
         ++blockedMoves_;
         ++r.waitSteps;
         r.view.state = RobotState::Waiting;
-        if (r.waitSteps >= kReplanAfter) {
-            const auto alt = findPath(config_.grid, r.view.position, r.goal, othersPositions(r.view.id));
-            if (alt && !alt->empty()) r.view.route = *alt;
+        const Robot& b = robots_[static_cast<std::size_t>(blocker)];
+        const bool stationary = b.view.route.empty();
+        const bool headOn = !stationary && b.view.route.front() == r.view.position;
+        if (stationary || hasPriority(r, b)) {
+            // Prioritario (o el otro no se mueve): rodearlo tras unos pasos.
+            if (r.waitSteps >= kReplanAfter) {
+                const auto alt = findPath(config_.grid, r.view.position, r.goal, othersPositions(r.view.id));
+                if (alt && !alt->empty()) r.view.route = *alt;
+            }
+        } else if (headOn || r.waitSteps >= kSidestepAfter) {
+            // Cede el paso: se aparta a una celda libre fuera de la ruta del
+            // prioritario. Evita el livelock de dos robots que se esquivan
+            // simetricamente en el mismo pasillo.
+            sidestep(r, b);
         }
         return;
     }
-    r.view.position = next;
+    stepTo(r, next);
     r.view.route.erase(r.view.route.begin());
+    if (r.view.route.empty()) arrive(r);
+}
+
+void PreviewScenario::stepTo(Robot& r, Cell next) {
+    r.view.position = next;
     r.view.battery = batteryAfterMove(r.view.battery);
     ++moves_;
     r.waitSteps = 0;
     r.view.state = r.phase;
+}
+
+void PreviewScenario::sidestep(Robot& r, const Robot& priority) {
+    static constexpr Cell dirs[4] = {{0, -1}, {-1, 0}, {1, 0}, {0, 1}};
+    auto onRoute = [&](Cell c) {
+        return std::find(priority.view.route.begin(), priority.view.route.end(), c) != priority.view.route.end();
+    };
+    std::optional<Cell> best;
+    for (int pass = 0; pass < 2 && !best; ++pass) {
+        for (const Cell d : dirs) {
+            const Cell n{r.view.position.x + d.x, r.view.position.y + d.y};
+            if (!walkable(config_.grid, n) || robotAt(n, r.view.id) >= 0) continue;
+            if (pass == 0 && onRoute(n)) continue;   // primero, celdas fuera de su ruta
+            if (pass == 1 && !priority.view.route.empty() && priority.view.route.front() == n) continue;
+            best = n;
+            break;
+        }
+    }
+    if (!best) return;   // sin hueco: sigue esperando
+    stepTo(r, *best);
+    const auto back = findPath(config_.grid, r.view.position, r.goal);
+    r.view.route = back ? *back : std::vector<Cell>{};
     if (r.view.route.empty()) arrive(r);
+}
+
+int PreviewScenario::robotAt(Cell c, int exceptId) const {
+    for (const Robot& o : robots_) {
+        if (o.view.id != exceptId && o.view.position == c) return o.view.id;
+    }
+    return -1;
+}
+
+int PreviewScenario::rank(const Robot& r) {
+    if (r.view.orderId != 0) return 2;   // con pedido
+    if (r.phase == RobotState::ToCharge) return 1;
+    return 0;                            // libre / estacionando
+}
+
+bool PreviewScenario::hasPriority(const Robot& a, const Robot& b) {
+    const int ra = rank(a), rb = rank(b);
+    return ra != rb ? ra > rb : a.view.id < b.view.id;   // desempate por ID
 }
 
 void PreviewScenario::arrive(Robot& r) {
@@ -180,12 +241,6 @@ bool PreviewScenario::planTo(Robot& r, Cell goal, RobotState phase) {
     r.waitSteps = 0;
     if (r.view.route.empty()) arrive(r);
     return true;
-}
-
-bool PreviewScenario::occupied(Cell c, int exceptId) const {
-    return std::any_of(robots_.begin(), robots_.end(), [&](const Robot& o) {
-        return o.view.id != exceptId && o.view.position == c;
-    });
 }
 
 std::vector<Cell> PreviewScenario::othersPositions(int exceptId) const {

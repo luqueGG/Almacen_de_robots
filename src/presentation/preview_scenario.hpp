@@ -42,7 +42,13 @@ private:
     void moveOrWait(Robot& r);
     void arrive(Robot& r);
     bool planTo(Robot& r, Cell goal, RobotState phase);
-    bool occupied(Cell c, int exceptId) const;
+    void stepTo(Robot& r, Cell next);
+    void sidestep(Robot& r, const Robot& priority);
+    int robotAt(Cell c, int exceptId) const;    // ID del ocupante o -1
+    // Prioridad para ceder el paso: con pedido > hacia recarga > libre;
+    // desempate por menor ID. Determinista.
+    static int rank(const Robot& r);
+    static bool hasPriority(const Robot& a, const Robot& b);
     std::vector<Cell> othersPositions(int exceptId) const;
     Product* productFor(const std::string& sku);
     int routeCost(Cell from, Cell to) const;   // -1 si imposible
