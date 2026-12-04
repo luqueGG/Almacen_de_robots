@@ -1,29 +1,18 @@
 # Almacén de robots
 
-Simulador académico de un almacén concurrente para **Sistemas Operativos**: cuatro robots
-autónomos (R1–R4, azul, verde, rojo y violeta), pedidos, inventario, estaciones limitadas de
-recarga y entrega, y evidencia experimental de sincronización. C++20, CMake, Raylib, STL.
-
-> **Estado: fase 1 (0–50 %).** Esta rama entrega la base: contratos, navegación A*, reglas
-> puras, configuración de ejemplo, assets y la interfaz gráfica sobre una fuente de snapshots
-> de **demostración** (`warehouse_preview`, etiqueta PREVIEW). El motor concurrente real
-> (`Engine`, CLI, GUI final, experimentos) corresponde a la fase 2. Ver
-> [docs/handoff.md](docs/handoff.md).
-
-![Preview](docs/img/preview_running.png)
+Simulador académico de un almacén concurrente para Sistemas Operativos. Cuatro robots con
+hilos propios procesan pedidos FIFO, compiten por el inventario y comparten estaciones de
+recarga y entrega. Se usa el mismo motor C++20 desde la CLI y la interfaz Raylib. Los IDs
+0–3 corresponden a los robots azul, verde, rojo y violeta.
 
 ## Requisitos
 
-- Linux (plataforma principal; verificado en Ubuntu 24.04 sobre WSL2), GCC ≥ 13 o Clang con C++20.
-- CMake ≥ 3.20.
-- Con GUI: dependencias de desarrollo X11/OpenGL de Raylib
-  (`sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev`).
-- Dependencias de terceros con versión fijada (se resuelven al **configurar**, nunca en ejecución):
-  nlohmann/json 3.11.3 y Raylib 5.5. Ver [Dependencias](#dependencias-y-compilación-sin-red).
+- Linux, compilador C++20, CMake ≥ 3.20 y soporte de hilos estándar.
+- nlohmann/json 3.11.3. Raylib 5.5 solo para la interfaz gráfica.
+- Para la GUI en X11, cabeceras de X11/OpenGL. En Ubuntu se instalan con
+  `sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev`.
 
 ## Compilar y probar
-
-Sin GUI (no necesita Raylib ni display):
 
 ```bash
 cmake -S . -B build -DWAREHOUSE_GUI=OFF -DBUILD_TESTING=ON
@@ -31,61 +20,47 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-Con GUI (entorno gráfico):
+Con GUI y un display disponible, añada la prueba de la ventana y de los cuatro BMP originales.
 
 ```bash
-cmake -S . -B build-gui -DWAREHOUSE_GUI=ON -DBUILD_TESTING=ON
+cmake -S . -B build-gui -DWAREHOUSE_GUI=ON -DBUILD_TESTING=ON -DWAREHOUSE_GUI_TESTS=ON
 cmake --build build-gui -j
 ctest --test-dir build-gui --output-on-failure
-# Prueba de humo de la ventana (requiere display; opcional):
-cmake -S . -B build-gui -DWAREHOUSE_GUI_TESTS=ON && ctest --test-dir build-gui -L gui --output-on-failure
 ```
 
-Sanitizers en builds separados: `-DWAREHOUSE_SANITIZE=address` (ASan+UBSan) o
+Los sanitizers usan builds separados con `-DWAREHOUSE_SANITIZE=address` (ASan/UBSan) y
 `-DWAREHOUSE_SANITIZE=thread` (TSan).
 
-## Ejecutar la preview
+CMake verifica versiones y hashes al preparar las dependencias. Para configurar sin conexión,
+indique los directorios extraídos con `-DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON=/ruta/json`
+y, con GUI, `-DFETCHCONTENT_SOURCE_DIR_RAYLIB=/ruta/raylib-5.5`. El build de Raylib
+habilita el soporte BMP. `-DWAREHOUSE_USE_SYSTEM_RAYLIB=ON` requiere que el Raylib 5.5
+instalado ya lo incluya. Los ejecutables funcionan sin red.
+
+## Ejecutar
 
 ```bash
-cd build-gui && ./warehouse_preview            # usa data/ y assets/ copiados junto al ejecutable
-# o desde la raíz del repositorio:
-./build-gui/warehouse_preview --config data/warehouse.json --assets assets
+./build/warehouse_cli --config data/warehouse.json --mode mutex --duration-ms 30000 --out results/mutex
+./build/warehouse_cli --config data/warehouse.json --mode spinlock --duration-ms 30000 --out results/spinlock
+./build-gui/warehouse_gui --config data/warehouse.json
 ```
 
-Controles: **Espacio** iniciar/pausar/reanudar, **T** detener, **R** reiniciar, **G** guardar
-resultados (en `results/preview/`), **M** alternar mutex/spinlock (solo antes de iniciar),
-**V** mostrar/ocultar rutas, **Esc/Q** salir. También con el ratón en el panel lateral.
+La CLI detiene los hilos antes de exportar. El directorio de salida recibe `inventory.json`,
+`snapshot.json`, `metrics.csv` y `events.csv`. Tras un fallo interno, la CLI guarda
+el estado disponible y devuelve un código distinto de cero.
 
-Opciones: `--out DIR`, `--frames N` (cerrar tras N frames), `--screenshot F.png`,
-`--script start@1,pause@60,...` (guion de controles para pruebas), `--require-sprites`.
+En la GUI, **Espacio** inicia, pausa o reanuda, **T** detiene, **R** reinicia, **G** guarda,
+**M** alterna el modo antes de iniciar, **V** muestra u oculta rutas y **Esc/Q** sale.
+El panel lateral ofrece los mismos controles principales. La GUI busca `data/` y
+`assets/` en el directorio de ejecución o junto al binario, donde CMake los copia.
+Se pueden indicar rutas explícitas con `--config`, `--assets` y `--out`. Guardar durante
+la ejecución exporta una captura parcial. El directorio predeterminado es `results/gui/`.
 
-## Estructura
+## Documentación
 
-| Ruta | Contenido |
-|---|---|
-| `include/warehouse/` | Contratos compartidos (`contracts.hpp`), `geometry.hpp`, `robot_logic.hpp`, `engine.hpp` (solo declaraciones), `config_io.hpp`, `enum_names.hpp` |
-| `src/simulation/` | A*, reglas puras, cargador/validador de configuración |
-| `src/presentation/` | Interfaz `SimulationSource`, fuente de demostración, modelo de UI, texturas, renderer y bucle de la GUI |
-| `tests/simulation/` | Pruebas CTest de fase 1 (sin GUI) y prueba de humo opcional |
-| `data/warehouse.json` | Mapa 20x16, starts, inventario, pedidos y tiempos |
-| `assets/` | Sprites originales de Bits & Bots (CC0) y [CREDITS.md](assets/CREDITS.md) |
-| `docs/` | [simulation.md](docs/simulation.md) (arquitectura visual, A*, recursos) y [handoff.md](docs/handoff.md) |
+- Motor, mecanismos, locks, recuperación y métricas. [Diseño concurrente](docs/concurrency.md)
+- Protocolo experimental, resultados y pruebas de verificación. [Experimentos](docs/experiments.md)
+- Navegación y presentación de la primera entrega. [Simulación](docs/simulation.md) · [Handoff](docs/handoff.md)
 
-## Dependencias y compilación sin red
-
-`cmake/Dependencies.cmake` fija versiones y hashes SHA-256:
-
-- **nlohmann/json 3.11.3**: primero `find_package` (p. ej. `sudo apt install nlohmann-json3-dev`);
-  si no existe, descarga el tarball fijado al configurar.
-- **Raylib 5.5**: se compila desde el tarball fijado porque la configuración por defecto de
-  Raylib 5.5 **no** carga BMP (`SUPPORT_FILEFORMAT_BMP` está comentado) y los sprites son BMP;
-  el script lo habilita. `-DWAREHOUSE_USE_SYSTEM_RAYLIB=ON` usa uno instalado (debe tener BMP).
-
-Sin red: descargue una vez los tarballs y configure con
-`-DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON=/ruta/json -DFETCHCONTENT_SOURCE_DIR_RAYLIB=/ruta/raylib-5.5`
-(directorios ya extraídos), o compile con `-DWAREHOUSE_GUI=OFF`, que no necesita Raylib.
-
-## Licencias
-
-Código: MIT ([LICENSE](LICENSE)). Sprites: Bits & Bots Art Pack de MoikMellah, CC0 1.0
-([assets/CREDITS.md](assets/CREDITS.md)).
+El código se distribuye bajo MIT. Los sprites de Bits & Bots de MoikMellah son CC0 1.0.
+[Licencia](LICENSE) · [Créditos](assets/CREDITS.md)
