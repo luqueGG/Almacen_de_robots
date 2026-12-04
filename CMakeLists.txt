@@ -116,4 +116,6 @@ endif()
 # ---------------------------------------------------------------------------
 if(BUILD_TESTING)
   add_subdirectory(tests/simulation)
+  add_subdirectory(tests/concurrency)
+  add_subdirectory(tests/integration)
 endif()
