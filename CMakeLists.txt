@@ -36,6 +36,8 @@ endif()
 # warehouse_logic: contratos + navegacion + reglas puras. Sin Raylib, sin hilos.
 # ---------------------------------------------------------------------------
 add_library(warehouse_logic
-  src/simulation/enum_names.cpp)
+  src/simulation/enum_names.cpp
+  src/simulation/geometry.cpp
+  src/simulation/robot_logic.cpp)
 target_include_directories(warehouse_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(warehouse_logic PRIVATE warehouse_options)
