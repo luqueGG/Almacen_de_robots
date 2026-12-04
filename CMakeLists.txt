@@ -7,6 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(WAREHOUSE_GUI "Compilar los targets con Raylib (warehouse_preview)" ON)
+option(WAREHOUSE_GUI_TESTS "Registrar pruebas de humo de la GUI en CTest (requiere display)" OFF)
 set(WAREHOUSE_SANITIZE "" CACHE STRING "Sanitizers: vacio, 'address' (ASan+UBSan) o 'thread' (TSan)")
 set_property(CACHE WAREHOUSE_SANITIZE PROPERTY STRINGS "" address thread)
 
