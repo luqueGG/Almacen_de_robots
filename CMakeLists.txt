@@ -57,10 +57,14 @@ find_package(Threads REQUIRED)
 add_library(warehouse_core
   src/concurrency/engine.cpp
   src/concurrency/movement.cpp
-  src/concurrency/fulfillment.cpp)
+  src/concurrency/fulfillment.cpp
+  src/concurrency/persistence.cpp)
 target_link_libraries(warehouse_core
   PUBLIC warehouse_config Threads::Threads
   PRIVATE nlohmann_json::nlohmann_json warehouse_options)
+
+add_executable(warehouse_cli src/concurrency/cli_main.cpp)
+target_link_libraries(warehouse_cli PRIVATE warehouse_core warehouse_options)
 
 # ---------------------------------------------------------------------------
 # Presentacion sin Raylib (siempre se compila, tambien con WAREHOUSE_GUI=OFF):
