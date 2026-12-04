@@ -1,0 +1,14 @@
+# Pruebas de fase 1: logica pura (sin GUI, sin hilos). Cada ejecutable es un
+# test CTest con timeout; ninguno depende de sleeps para afirmar orden.
+function(warehouse_add_test name)
+  cmake_parse_arguments(ARG "" "" "SOURCES;LIBS" ${ARGN})
+  add_executable(${name} ${ARG_SOURCES})
+  target_link_libraries(${name} PRIVATE ${ARG_LIBS} warehouse_options)
+  target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  add_test(NAME ${name} COMMAND ${name})
+  set_tests_properties(${name} PROPERTIES TIMEOUT 30 LABELS "simulation")
+endfunction()
+
+warehouse_add_test(contracts_tests SOURCES contracts_tests.cpp LIBS warehouse_logic)
+warehouse_add_test(geometry_tests SOURCES geometry_tests.cpp LIBS warehouse_logic)
+warehouse_add_test(robot_logic_tests SOURCES robot_logic_tests.cpp LIBS warehouse_logic)

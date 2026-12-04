@@ -41,3 +41,11 @@ add_library(warehouse_logic
   src/simulation/robot_logic.cpp)
 target_include_directories(warehouse_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(warehouse_logic PRIVATE warehouse_options)
+
+# ---------------------------------------------------------------------------
+# Pruebas (fase 1: tests/simulation). Fase 2 agrega tests/concurrency e
+# tests/integration.
+# ---------------------------------------------------------------------------
+if(BUILD_TESTING)
+  add_subdirectory(tests/simulation)
+endif()
