@@ -23,6 +23,7 @@ struct Engine::Impl {
         int blocker{-1};
         unsigned age{};
         std::uint64_t steps{};
+        Duration assignedAt{};
         std::atomic<bool> relocate{};
     };
 
@@ -53,7 +54,7 @@ struct Engine::Impl {
     Travel travel(int id, Cell destination, int reserve, bool station = false);
     bool move(int id, Cell from, const std::vector<Cell>& route, RobotState phase,
               std::optional<Cell> requiredStation = {}, bool escaping = false);
-    void addWait(Duration duration);
+    bool waitForResource(int id, Duration duration);
     void mapStations();
     void resolveWaits(int id);
     bool yieldingToAnother(int id);

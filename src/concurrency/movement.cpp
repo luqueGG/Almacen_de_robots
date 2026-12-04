@@ -85,9 +85,9 @@ bool Engine::Impl::move(int id, Cell from, const std::vector<Cell>& route, Robot
     std::lock_guard lock(state);
     auto& robot = at(id);
     if (!running || paused || robot.view.position != from || robot.view.battery == 0) return false;
-    if ((requiredStation && robot.station != requiredStation) ||
-        (robot.detour && !escaping)) return false;
     const Cell next = route.front();
+    if ((requiredStation && robot.station != requiredStation) ||
+        (escaping ? robot.detour != next : robot.detour.has_value())) return false;
     if (cellOwner(next, id) >= 0 || manhattan(next, from) != 1 || !walkable(config.grid, next)) return false;
     robot.view.route.assign(std::next(route.begin()), route.end());
     robot.view.position = next;
@@ -99,19 +99,37 @@ bool Engine::Impl::move(int id, Cell from, const std::vector<Cell>& route, Robot
     ++robot.steps;
     moves.fetch_add(1, std::memory_order_relaxed);
     if (robot.station == from) releaseStation(robot);
+    if (escaping) {
+        robot.detour.reset();
+        robot.relocate.store(false);
+        event(id, "recovered", "desvio fisico a (" + std::to_string(next.x) + "," +
+              std::to_string(next.y) + ")");
+    }
     return true;
 }
 
-void Engine::Impl::addWait(Duration duration) {
+bool Engine::Impl::waitForResource(int id, Duration duration) {
+    Duration began;
+    {
+        std::lock_guard lock(state);
+        began = elapsed();
+    }
+    const bool proceed = delay(id, duration);
+    std::lock_guard lock(state);
     waitNs.fetch_add(static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(duration).count()), std::memory_order_relaxed);
+        std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed() - began).count()),
+        std::memory_order_relaxed);
+    return proceed;
 }
 
 void Engine::Impl::watchdog(int id, Duration since, std::string_view activity, int steps) {
     const auto limit = std::chrono::milliseconds(std::max(500LL, 1LL * steps * config.stepMs + config.chargeMs));
     std::lock_guard lock(state);
-    if (running && elapsed() - since >= limit) {
-        const auto& view = at(id).view;
+    const auto taskLimit = std::chrono::milliseconds(2000LL + 500LL * config.stepMs + 4LL * config.chargeMs);
+    const auto& robot = at(id);
+    const auto now = elapsed();
+    if (running && (now - since >= limit || (robot.order && now - robot.assignedAt >= taskLimit))) {
+        const auto& view = robot.view;
         throw std::runtime_error("robot " + std::to_string(id) + ", pedido " +
             std::to_string(view.orderId) + ", sin progreso en " + std::string(activity) +
             " desde (" + std::to_string(view.position.x) + "," + std::to_string(view.position.y) + ")");
@@ -214,18 +232,14 @@ bool Engine::Impl::recover(int id, RobotState phase) {
         target = robot.detour;
     }
     if (!target) return false;
-    if (move(id, from, {*target}, phase, {}, true)) {
-        std::shared_lock gate(snapshotGate);
-        std::lock_guard lock(state);
-        event(id, "recovered", "desvio fisico a (" + std::to_string(target->x) + "," +
-              std::to_string(target->y) + ")");
-    }
+    if (move(id, from, {*target}, phase, {}, true)) return true;
     std::lock_guard lock(state);
-    if (paused) return true;
     auto& robot = at(id);
-    robot.detour.reset();
-    robot.relocate.store(false);
-    cycleMask = 0;
+    if (!paused && robot.detour == target) {
+        robot.detour.reset();
+        robot.relocate.store(false);
+        cycleMask = 0;
+    }
     return true;
 }
 
@@ -257,8 +271,12 @@ Engine::Impl::Travel Engine::Impl::travel(int id, Cell destination, int reserve,
     int bestRemaining = unreachable;
     while (checkpoint(id)) {
         watchdog(id, since, "movimiento");
-        if (recover(id, phase) || yieldingToAnother(id)) {
+        if (recover(id, phase)) {
             if (!delay(id, pauseBetweenSteps)) break;
+            continue;
+        }
+        if (yieldingToAnother(id)) {
+            if (!waitForResource(id, pauseBetweenSteps)) break;
             continue;
         }
         Cell from;
@@ -296,22 +314,15 @@ Engine::Impl::Travel Engine::Impl::travel(int id, Cell destination, int reserve,
             continue;
         }
         int owner;
-        Duration beganWait;
         {
             std::lock_guard lock(state);
             owner = cellOwner(nominal->front(), id);
-            beganWait = elapsed();
             if (running && !paused) at(id).view.route = *nominal;
         }
         block(id, owner, phase);
         const auto backoff = std::clamp(pauseBetweenSteps / 4, std::chrono::milliseconds(1),
                                        std::chrono::milliseconds(25));
-        const bool proceed = delay(id, backoff + std::chrono::milliseconds(id));
-        {
-            std::lock_guard lock(state);
-            addWait(elapsed() - beganWait);
-        }
-        if (!proceed) break;
+        if (!waitForResource(id, backoff + std::chrono::milliseconds(id))) break;
     }
     return Travel::Interrupted;
 }
@@ -342,7 +353,7 @@ std::optional<Cell> Engine::Impl::reserveStation(int id, Tile type) {
             continue;
         }
         if (yieldingToAnother(id)) {
-            if (!delay(id, std::chrono::milliseconds(config.stepMs))) break;
+            if (!waitForResource(id, std::chrono::milliseconds(config.stepMs))) break;
             continue;
         }
         if (candidates.empty()) {
@@ -363,13 +374,11 @@ std::optional<Cell> Engine::Impl::reserveStation(int id, Tile type) {
                 return a.first < b.first;
             });
         }
-        Duration waitingSince;
         int owner = -1;
         {
             concurrency::Permit permit(charging ? chargers : deliveries);
             std::shared_lock gate(snapshotGate);
             std::lock_guard lock(state);
-            waitingSince = elapsed();
             for (const auto& candidate : candidates) {
                 const auto position = candidate.second;
                 const int occupant = cellOwner(position, id);
@@ -390,12 +399,8 @@ std::optional<Cell> Engine::Impl::reserveStation(int id, Tile type) {
             }
         }
         block(id, owner, phase, false);
-        const bool proceed = delay(id, std::chrono::milliseconds(5 + id));
-        {
-            std::lock_guard lock(state);
-            addWait(elapsed() - waitingSince);
-        }
-        if (!proceed) break;
+        const int retryMs = std::clamp(config.stepMs / 4, 5, 25);
+        if (!waitForResource(id, std::chrono::milliseconds(retryMs + id))) break;
     }
     return std::nullopt;
 }
@@ -434,17 +439,7 @@ bool Engine::Impl::leaveStation(int id) {
         }
         if (moved) return delay(id, std::chrono::milliseconds(config.stepMs));
         block(id, owner, phase);
-        Duration waitingSince;
-        {
-            std::lock_guard lock(state);
-            waitingSince = elapsed();
-        }
-        const bool proceed = delay(id, std::chrono::milliseconds(5 + id));
-        {
-            std::lock_guard lock(state);
-            addWait(elapsed() - waitingSince);
-        }
-        if (!proceed) break;
+        if (!waitForResource(id, std::chrono::milliseconds(5 + id))) break;
     }
     return false;
 }
